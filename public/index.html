@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Town Virtual Office</title>
+<style>
+  body { margin: 0; overflow: hidden; font-family: system-ui, sans-serif; touch-action: none; user-select: none; }
+  canvas { display: block; }
+  .panel { position: fixed; background: #fffdf6; color: #23342b; border: 2px solid #23342b; border-radius: 10px; }
+  #info { left: 12px; top: calc(12px + env(safe-area-inset-top)); padding: 8px 12px; max-width: 70vw; }
+  #info h1 { margin: 0; font-size: 1rem; }
+  #info p { margin: 2px 0 0; font-size: .8rem; }
+  #stick { left: 20px; bottom: calc(20px + env(safe-area-inset-bottom)); width: 110px; height: 110px; border-radius: 50%; opacity: .75; }
+  #knob { position: absolute; left: 33px; top: 33px; width: 40px; height: 40px; border-radius: 50%; background: #23342b; }
+</style>
+<script type="importmap">{ "imports": { "three": "/vendor/three.module.js" } }</script>
+</head>
+<body>
+<div id="info" class="panel"><h1>Town Virtual Office</h1><p>Jalan: WASD / panah / joystick. Putar kamera: geser layar.</p></div>
+<div id="stick" class="panel"><div id="knob"></div></div>
+<script type="module" src="/main.js"></script>
+</body>
+</html>
