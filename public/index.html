@@ -13,12 +13,51 @@
   #info p { margin: 2px 0 0; font-size: .8rem; }
   #stick { left: 20px; bottom: calc(20px + env(safe-area-inset-bottom)); width: 110px; height: 110px; border-radius: 50%; opacity: .75; }
   #knob { position: absolute; left: 33px; top: 33px; width: 40px; height: 40px; border-radius: 50%; background: #23342b; }
+  #login { left: 50%; top: 50%; transform: translate(-50%,-50%); width: min(280px, 80vw); padding: 16px; display: grid; gap: 8px; z-index: 3; }
+  input, button { font: inherit; padding: 8px; border: 2px solid #23342b; border-radius: 8px; }
+  button { background: #23342b; color: #fff; cursor: pointer; }
+  #error { color: #a3240f; margin: 0; min-height: 1.2em; }
+  #chat { right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); width: min(300px, 55vw); padding: 8px; }
+  #log { max-height: 22vh; overflow-y: auto; font-size: .85rem; overflow-wrap: anywhere; }
+  #text { width: 100%; box-sizing: border-box; }
+  #avatar { right: 12px; top: 12px; padding: 8px 12px; font-size: .85rem; }
+  #avatar label { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+  #avatar input[type=color] { width: 40px; height: 26px; padding: 0; }
+  .tag { position: fixed; transform: translate(-50%,-100%); pointer-events: none; text-align: center; font-size: .8rem; color: #fff; text-shadow: 0 1px 3px #000; }
+  .tag p { margin: 0 0 3px; max-width: 220px; padding: 5px 9px; background: #fff; color: #222; text-shadow: none; border-radius: 10px; overflow-wrap: anywhere; }
+  [hidden] { display: none !important; }
+  @media (max-width: 640px) { #avatar { top: 96px; } }
 </style>
+<script>
+  // Tampilkan penyebab jika aplikasi gagal dimuat
+  addEventListener('error', e => {
+    const what = e.message || 'Gagal memuat ' + (e.target.src || 'file');
+    addEventListener('DOMContentLoaded', show); if (document.readyState !== 'loading') show();
+    function show() { const el = document.getElementById('error'); if (el) el.textContent = what + ' (tekan F12 untuk detail)'; }
+  }, true);
+  addEventListener('submit', e => e.preventDefault(), true);
+</script>
 <script type="importmap">{ "imports": { "three": "/vendor/three.module.js" } }</script>
 </head>
 <body>
 <div id="info" class="panel"><h1>Town Virtual Office</h1><p>Jalan: WASD / panah / joystick. Putar kamera: geser layar.</p></div>
 <div id="stick" class="panel"><div id="knob"></div></div>
+<form id="login" class="panel">
+  <input id="name" placeholder="Nama" maxlength="16" autocomplete="username" required>
+  <input id="pass" type="password" placeholder="Kata sandi (min. 6)" autocomplete="current-password" required>
+  <input id="code" placeholder="Kode kantor (hanya untuk daftar)">
+  <button value="masuk">Masuk</button>
+  <button value="daftar">Daftar akun baru</button>
+  <p id="error" role="alert"></p>
+</form>
+<div id="chat" class="panel" hidden><div id="log" aria-live="polite"></div><form id="say"><input id="text" maxlength="200" placeholder="Tulis pesan, lalu Enter" autocomplete="off"></form></div>
+<details id="avatar" class="panel" hidden><summary>Ubah avatar</summary>
+  <label>Baju <input type="color" name="shirt"></label>
+  <label>Celana <input type="color" name="pants"></label>
+  <label>Rambut <input type="color" name="hair"></label>
+  <label>Kulit <input type="color" name="skin"></label>
+  <label>Topi <input type="checkbox" name="cap"></label>
+</details>
 <script type="module" src="/main.js"></script>
 </body>
 </html>

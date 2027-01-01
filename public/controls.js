@@ -4,7 +4,7 @@ export function createControls(canvas) {
   const joy = { x: 0, y: 0 };
   let yaw = 0, drag = null;
 
-  addEventListener('keydown', e => keys.add(e.code));
+  addEventListener('keydown', e => { if (!e.target.closest?.('input,button')) keys.add(e.code); });
   addEventListener('keyup', e => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
 
@@ -21,7 +21,7 @@ export function createControls(canvas) {
   stick.addEventListener('pointerup', stopStick);
   stick.addEventListener('pointercancel', stopStick);
 
-  canvas.addEventListener('pointerdown', e => { drag = { id: e.pointerId, x: e.clientX }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerdown', e => { document.activeElement?.blur(); drag = { id: e.pointerId, x: e.clientX }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => {
     if (drag?.id !== e.pointerId) return;
     yaw -= (e.clientX - drag.x) * .006;

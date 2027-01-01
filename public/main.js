@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { buildWorld } from './world.js';
 import { createPlayer } from './player.js';
 import { createControls } from './controls.js';
+import { createNet } from './net.js';
 
 const map = await (await fetch('/maps/office.json')).json();
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -23,9 +24,6 @@ sun.shadow.mapSize.set(2048, 2048);
 scene.add(sun);
 
 const colliders = buildWorld(scene, map);
-const player = createPlayer();
-player.body.position.set(map.spawn[0], 0, map.spawn[1]);
-scene.add(player.body);
 const controls = createControls(renderer.domElement);
 
 const resize = () => {
@@ -40,22 +38,24 @@ const limit = map.size / 2 - 1;
 const blocked = (x, z) => Math.abs(x) > limit || Math.abs(z) > limit ||
   colliders.some(c => Math.abs(x - c.x) < c.w / 2 + .4 && Math.abs(z - c.z) < c.d / 2 + .4);
 
+const net = createNet(scene, camera);
 const clock = new THREE.Clock();
-let step = 0;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), .05);
-  const input = controls.move(), yaw = controls.yaw, p = player.body.position;
+  const yaw = controls.yaw, player = net.me();
+  net.update(dt);
+  if (!player) {
+    camera.position.set(0, 18, 30);
+    camera.lookAt(0, 0, -4);
+    return renderer.render(scene, camera);
+  }
+  const input = controls.move(), p = player.body.position;
   const dx = (input.x * Math.cos(yaw) + input.y * Math.sin(yaw)) * 7 * dt;
   const dz = (-input.x * Math.sin(yaw) + input.y * Math.cos(yaw)) * 7 * dt;
   if (!blocked(p.x + dx, p.z)) p.x += dx;
   if (!blocked(p.x, p.z + dz)) p.z += dz;
 
-  const walking = dx || dz;
-  if (walking) { player.body.rotation.y = Math.atan2(dx, dz); step += dt * 10; }
-  const swing = walking ? Math.sin(step) * .6 : 0;
-  player.legs[0].rotation.x = swing;
-  player.legs[1].rotation.x = -swing;
-
+  if (dx || dz) player.body.rotation.y = Math.atan2(dx, dz);
   camera.position.set(p.x + Math.sin(yaw) * 12, 9, p.z + Math.cos(yaw) * 12);
   camera.lookAt(p.x, 1.5, p.z);
   renderer.render(scene, camera);

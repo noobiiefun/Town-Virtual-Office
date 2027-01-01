@@ -1,6 +1,6 @@
 # Town Virtual Office
 
-Kantor virtual 3D di browser. Versi 0.1.1 (tahap 1).
+Kantor virtual 3D di browser. Versi 0.2.1 (tahap 1).
 
 ## Menjalankan
 Butuh Node.js 18 atau lebih baru.
@@ -11,6 +11,10 @@ Library three.js 0.170.0 (lisensi MIT) sudah ada di `public/vendor`.
 
 Buka http://localhost:3000. Perangkat lain di jaringan yang sama memakai alamat IP yang tampil di terminal
 (izinkan port 3000 di firewall).
+
+## Akun
+Kode kantor tampil di terminal. Akun tersimpan di folder `data/` (jangan dihapus, dan tidak ikut ke GitHub).
+Koneksi belum dienkripsi (HTTP): pakai hanya di jaringan tepercaya atau VPN, dan jangan pakai kata sandi penting.
 
 ## Mengubah tata kantor
 Edit `public/maps/office.json`, lalu muat ulang halaman.
@@ -32,7 +36,7 @@ Buat repository kosong bernama `town-virtual-office`, lalu:
 
 ## Rencana
 1. [x] Dunia, gedung, sofa, karakter
-2. [ ] Login, multiplayer, popup chat, ubah avatar
+2. [x] Login, multiplayer, popup chat, ubah avatar
 3. [ ] NPC agent, animasi telepon, antrean, bar limit
 4. [ ] Lounge, nonton bersama, siang/malam
 5. [ ] Mancing, akuarium, leaderboard

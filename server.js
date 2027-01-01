@@ -1,14 +1,34 @@
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
 import { join, normalize, extname, sep } from 'node:path';
 import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { scrypt, randomBytes, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
 
+const { WebSocketServer } = createRequire(import.meta.url)('./vendor/ws');
 const root = fileURLToPath(new URL('.', import.meta.url));
 const PORT = process.env.PORT || 3000;
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
+const hash = promisify(scrypt);
 
-http.createServer(async (req, res) => {
+mkdirSync(join(root, 'data'), { recursive: true });
+const load = (name, fallback) => {
+  try { return JSON.parse(readFileSync(join(root, 'data', name), 'utf8')); }
+  catch (e) { if (e.code === 'ENOENT') return fallback; throw e; }
+};
+const save = (name, value) => {
+  const file = join(root, 'data', name);
+  writeFileSync(file + '.tmp', JSON.stringify(value, null, 2));
+  renameSync(file + '.tmp', file);
+};
+const users = load('users.json', {});
+const config = load('config.json', { officeCode: randomBytes(3).toString('hex') });
+save('config.json', config);
+
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json' };
+const server = http.createServer(async (req, res) => {
   try {
     let url = decodeURIComponent(req.url.split('?')[0]);
     if (url === '/') url = '/index.html';
@@ -21,8 +41,88 @@ http.createServer(async (req, res) => {
   } catch {
     res.writeHead(404).end('Tidak ditemukan');
   }
-}).listen(PORT, '0.0.0.0', () => {
+});
+
+const DEFAULT = { shirt: '#2d6cdf', pants: '#33405c', hair: '#3a2a1c', skin: '#f1c27d', cap: false };
+const cleanAvatar = a => Object.fromEntries(Object.entries(DEFAULT).map(([k, d]) =>
+  [k, k === 'cap' ? !!a?.cap : /^#[0-9a-f]{6}$/i.test(a?.[k]) ? a[k] : d]));
+
+const wss = new WebSocketServer({ server, maxPayload: 2048 });
+const online = new Map(); // ws -> pemain
+const send = (ws, msg) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
+const broadcast = msg => { for (const ws of online.keys()) send(ws, msg); };
+const fails = new Map(); // IP -> jumlah gagal
+setInterval(() => fails.clear(), 10 * 60 * 1000);
+let nextId = 1;
+
+async function login(ws, m, ip) {
+  const name = String(m.name || '').trim();
+  const pass = String(m.pass || '');
+  const fail = text => { fails.set(ip, (fails.get(ip) || 0) + 1); send(ws, { t: 'error', text }); };
+  if ((fails.get(ip) || 0) >= 10) return send(ws, { t: 'error', text: 'Terlalu banyak percobaan. Tunggu 10 menit.' });
+  if (!/^[\p{L}\p{N} _-]{2,16}$/u.test(name)) return fail('Nama harus 2–16 huruf atau angka.');
+  if (pass.length < 6 || pass.length > 64) return fail('Kata sandi minimal 6 karakter.');
+  const key = name.toLowerCase();
+  let user = Object.hasOwn(users, key) ? users[key] : null;
+  if (m.register) {
+    if (m.code !== config.officeCode) return fail('Kode kantor salah.');
+    const salt = randomBytes(16).toString('hex');
+    const pw = (await hash(pass, salt, 32)).toString('hex');
+    if (Object.hasOwn(users, key)) return fail('Nama sudah dipakai.');
+    user = users[key] = { name, salt, pw, avatar: DEFAULT };
+    save('users.json', users);
+  } else {
+    if (!user || !timingSafeEqual(await hash(pass, user.salt, 32), Buffer.from(user.pw, 'hex'))) return fail('Nama atau kata sandi salah.');
+  }
+  for (const [other, p] of online) if (p.key === key) { send(other, { t: 'error', text: 'Akun ini masuk di perangkat lain.' }); other.close(); online.delete(other); broadcast({ t: 'leave', id: p.id }); }
+  if (online.size >= 40) return send(ws, { t: 'error', text: 'Kantor penuh (40 orang).' });
+  if (ws.readyState !== 1) return;
+  const me = { id: nextId++, key, name: user.name, avatar: user.avatar, x: (Math.random() - .5) * 4, z: 14, r: Math.PI };
+  online.set(ws, me);
+  send(ws, { t: 'welcome', id: me.id, players: [...online.values()] });
+  broadcast({ t: 'join', player: me });
+}
+
+wss.on('connection', (ws, req) => {
+  let busy = false, lastChat = 0;
+  ws.on('error', () => {});
+  ws.on('message', async raw => {
+    try {
+      const m = JSON.parse(raw);
+      const me = online.get(ws);
+      if (!me) {
+        if (m.t !== 'login' || busy) return;
+        busy = true;
+        try { await login(ws, m, req.socket.remoteAddress); } finally { busy = false; }
+      } else if (m.t === 'move' && [m.x, m.z, m.r].every(Number.isFinite)) {
+        me.x = Math.max(-79, Math.min(79, m.x));
+        me.z = Math.max(-79, Math.min(79, m.z));
+        me.r = m.r;
+      } else if (m.t === 'chat' && Date.now() - lastChat > 500) {
+        const text = String(m.text || '').trim().slice(0, 200);
+        if (text) { lastChat = Date.now(); broadcast({ t: 'chat', id: me.id, name: me.name, text }); }
+      } else if (m.t === 'avatar') {
+        me.avatar = users[me.key].avatar = cleanAvatar(m.avatar);
+        save('users.json', users);
+        broadcast({ t: 'avatar', id: me.id, avatar: me.avatar });
+      }
+    } catch (e) { console.error('Pesan ditolak:', e.message); }
+  });
+  ws.on('close', () => {
+    const me = online.get(ws);
+    if (me && online.delete(ws)) broadcast({ t: 'leave', id: me.id });
+  });
+});
+
+setInterval(() => broadcast({ t: 'state', list: [...online.values()].map(p => [p.id, p.x, p.z, p.r]) }), 100);
+
+for (const f of ['index.html', 'main.js', 'net.js', 'player.js', 'world.js', 'controls.js', 'maps/office.json', 'vendor/three.module.js'])
+  await readFile(join(root, 'public', f)).catch(() => console.error(`FILE HILANG: public/${f} (ekstrak ulang zip)`));
+
+server.listen(PORT, '0.0.0.0', () => {
+  console.log('Versi 0.2.1');
   console.log(`Town Virtual Office: http://localhost:${PORT}`);
   for (const n of Object.values(networkInterfaces()).flat())
     if (n.family === 'IPv4' && !n.internal) console.log(`Di jaringan kantor: http://${n.address}:${PORT}`);
+  console.log(`Kode kantor untuk daftar akun: ${config.officeCode}`);
 });
