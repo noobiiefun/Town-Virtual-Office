@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { scrypt, randomBytes, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 
+import { createFishing } from './fishing.js';
 import { createAgents } from './agents.js';
 
 const { WebSocketServer } = createRequire(import.meta.url)('./vendor/ws');
@@ -53,7 +54,29 @@ const wss = new WebSocketServer({ server, maxPayload: 2048 });
 const online = new Map(); // ws -> pemain
 const send = (ws, msg) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
 const broadcast = msg => { for (const ws of online.keys()) send(ws, msg); };
+const readJson = f => JSON.parse(readFileSync(join(root, 'public', f), 'utf8'));
+const map = readJson('maps/office.json');
+const cinema = map.areas.find(a => a.id === 'cinema');
+let video = { id: null, pos: 0, at: 0, playing: false }, lastVideo = 0;
+const videoPos = () => video.pos + (video.playing ? (Date.now() - video.at) / 1000 : 0);
+const videoMsg = () => ({ t: 'video', id: video.id, pos: videoPos(), playing: video.playing });
+function control(me, m) {
+  if (m.action === 'ended') {
+    if (video.id && m.id === video.id && videoPos() > 3) { video = { id: null, pos: 0, at: 0, playing: false }; broadcast(videoMsg()); }
+    return;
+  }
+  const inside = Math.abs(me.x - cinema.x) < cinema.w / 2 + 1 && Math.abs(me.z - cinema.z) < cinema.d / 2 + 1;
+  if (!inside || Date.now() - lastVideo < 300) return;
+  if (m.action === 'load' && /^[\w-]{11}$/.test(m.id)) video = { id: m.id, pos: 0, at: Date.now(), playing: true };
+  else if (video.id && ['play', 'pause', 'back', 'forward'].includes(m.action)) {
+    const pos = Math.max(0, videoPos() + ({ back: -10, forward: 10 }[m.action] || 0));
+    video = { ...video, pos, at: Date.now(), playing: m.action === 'play' ? true : m.action === 'pause' ? false : video.playing };
+  } else return;
+  lastVideo = Date.now();
+  broadcast(videoMsg());
+}
 const agents = createAgents({ load, save, broadcast });
+const fishing = createFishing({ load, save, send, broadcast, pond: map.pond, fishes: readJson('fish.json') });
 const fails = new Map(); // IP -> jumlah gagal
 setInterval(() => fails.clear(), 10 * 60 * 1000);
 let nextId = 1;
@@ -85,6 +108,8 @@ async function login(ws, m, ip) {
   online.set(ws, me);
   send(ws, { t: 'welcome', id: me.id, players: [...online.values(), ...agents.entities()] });
   send(ws, agents.quota());
+  send(ws, videoMsg());
+  send(ws, fishing.tankMsg());
   broadcast({ t: 'join', player: me });
 }
 
@@ -103,6 +128,7 @@ wss.on('connection', (ws, req) => {
         me.x = Math.max(-79, Math.min(79, m.x));
         me.z = Math.max(-79, Math.min(79, m.z));
         me.r = m.r;
+        me.s = [1, 2].includes(m.s) ? m.s : 0;
       } else if (m.t === 'chat' && Date.now() - lastChat > 500) {
         const text = String(m.text || '').trim().slice(0, 500);
         if (text) { lastChat = Date.now(); broadcast({ t: 'chat', id: me.id, name: me.name, text });
@@ -114,6 +140,10 @@ wss.on('connection', (ws, req) => {
             }
           }
         }
+      } else if (m.t === 'fish') {
+        fishing.handle(ws, me, m);
+      } else if (m.t === 'video') {
+        control(me, m);
       } else if (m.t === 'avatar') {
         me.avatar = users[me.key].avatar = cleanAvatar(m.avatar);
         save('users.json', users);
@@ -123,17 +153,18 @@ wss.on('connection', (ws, req) => {
   });
   ws.on('close', () => {
     const me = online.get(ws);
+    if (me) fishing.stop(me);
     if (me && online.delete(ws)) broadcast({ t: 'leave', id: me.id });
   });
 });
 
-setInterval(() => broadcast({ t: 'state', list: [...online.values()].map(p => [p.id, p.x, p.z, p.r]) }), 100);
+setInterval(() => broadcast({ t: 'state', list: [...online.values()].map(p => [p.id, p.x, p.z, p.r, p.s || 0]) }), 100);
 
-for (const f of ['index.html', 'main.js', 'net.js', 'player.js', 'world.js', 'controls.js', 'maps/office.json', 'vendor/three.module.js'])
+for (const f of ['index.html', 'main.js', 'net.js', 'player.js', 'world.js', 'controls.js', 'tv.js', 'seats.js', 'pond.js', 'fish.json', 'sky.js', 'maps/office.json', 'vendor/three.module.js'])
   await readFile(join(root, 'public', f)).catch(() => console.error(`FILE HILANG: public/${f} (ekstrak ulang zip)`));
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log('Versi 0.3.0');
+  console.log('Versi 0.6.0');
   console.log(`Town Virtual Office: http://localhost:${PORT}`);
   for (const n of Object.values(networkInterfaces()).flat())
     if (n.family === 'IPv4' && !n.internal) console.log(`Di jaringan kantor: http://${n.address}:${PORT}`);

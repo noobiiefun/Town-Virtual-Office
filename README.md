@@ -1,6 +1,6 @@
 # Town Virtual Office
 
-Kantor virtual 3D di browser. Versi 0.3.0 (tahap 1).
+Kantor virtual 3D di browser. Versi 0.6.0 (tahap 1).
 
 ## Menjalankan
 Butuh Node.js 18 atau lebih baru.
@@ -28,6 +28,12 @@ Agent bawaan masih **tiruan**. Agent diatur di `data/agents.json` (restart setel
 Hermes bisa menjalankan perintah di komputer. Batasi pemakai dengan `"allow": ["nama-huruf-kecil"]`.
 Setiap perintah berdiri sendiri (agent belum mengingat percakapan). OpenBot (AG-UI) belum didukung.
 
+## Area
+Lounge di kiri kantor, bioskop di kanan. Video tampil di layar bioskop saat berada di areanya (perlu internet). Tekan E dekat sofa untuk duduk.
+
+## Mancing
+Kolam ada di kiri depan. Tekan F untuk melempar kail, tekan F lagi saat ikan menyambar (2 detik). Akuarium dan leaderboard ada di dinding belakang kantor. Jenis ikan diatur di `public/fish.json`.
+
 ## Akun
 Kode kantor tampil di terminal. Akun tersimpan di folder `data/` (jangan dihapus, dan tidak ikut ke GitHub).
 Koneksi belum dienkripsi (HTTP): pakai hanya di jaringan tepercaya atau VPN, dan jangan pakai kata sandi penting.
@@ -54,8 +60,8 @@ Buat repository kosong bernama `town-virtual-office`, lalu:
 1. [x] Dunia, gedung, sofa, karakter
 2. [x] Login, multiplayer, popup chat, ubah avatar
 3. [x] NPC agent, animasi telepon, antrean, bar limit
-4. [ ] Lounge, nonton bersama, siang/malam
-5. [ ] Mancing, akuarium, leaderboard
+4. [x] Lounge, nonton bersama, siang/malam
+5. [x] Mancing, akuarium, leaderboard
 6. [ ] Tani dan masak
 7. [ ] Hewan peliharaan dan mobil
 8. [ ] Event musiman

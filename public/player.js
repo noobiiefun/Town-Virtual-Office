@@ -26,5 +26,10 @@ export function createPlayer(a) {
   if (a.cap) { box(body, .78, .18, .78, a.shirt, 0, 2.5); box(body, .6, .06, .35, a.shirt, 0, 2.5, .5); }
   box(body, .1, .1, .05, '#222222', -.16, 2.05, .36);
   box(body, .1, .1, .05, '#222222', .16, 2.05, .36);
-  return { body, legs, arms, phone };
+  const rod = new THREE.Group();
+  box(rod, .07, .07, 2.4, '#8a5a36', -.59, 1.5, 1.4);
+  box(rod, .02, 1.5, .02, '#ffffff', -.59, 0, 2.6);
+  rod.visible = false;
+  body.add(rod);
+  return { body, legs, arms, phone, rod };
 }

@@ -1,0 +1,8 @@
+[
+  { "name": "Mujair", "color": "#8a9a5b", "weight": 35, "cm": [10, 25], "points": 5 },
+  { "name": "Nila", "color": "#c0c8d0", "weight": 30, "cm": [12, 35], "points": 8 },
+  { "name": "Lele", "color": "#5a4a42", "weight": 20, "cm": [20, 60], "points": 12 },
+  { "name": "Gurame", "color": "#d98b5f", "weight": 10, "cm": [25, 65], "points": 25 },
+  { "name": "Koi", "color": "#ff6a1f", "weight": 4, "cm": [20, 80], "points": 60 },
+  { "name": "Arwana Emas", "color": "#ffd027", "weight": 1, "cm": [30, 90], "points": 200 }
+]

@@ -3,7 +3,7 @@ import { createPlayer } from './player.js';
 
 const $ = id => document.getElementById(id);
 
-export function createNet(scene, camera) {
+export function createNet(scene, camera, onVideo, extra) {
   const players = new Map();
   const head = new THREE.Vector3();
   const calls = new Map();
@@ -14,6 +14,8 @@ export function createNet(scene, camera) {
     remove(data.id);
     const p = { ...createPlayer(data.avatar), data, step: 0, target: new THREE.Vector3(data.x, 0, data.z), r: data.r };
     p.body.position.copy(p.target);
+    p.sitting = data.s === 1;
+    p.fishing = data.s === 2;
     p.last = p.target.clone();
     p.tag = Object.assign(document.createElement('div'), { className: 'tag' });
     p.bubble = Object.assign(document.createElement('p'), { hidden: true });
@@ -42,6 +44,8 @@ export function createNet(scene, camera) {
   }
 
   const handlers = {
+    video: onVideo,
+    ...extra,
     error: m => $('error').textContent = m.text,
     welcome: m => {
       myId = m.id;
@@ -58,9 +62,9 @@ export function createNet(scene, camera) {
     join: m => m.player.id !== myId && add(m.player),
     leave: m => remove(m.id),
     state: m => {
-      for (const [id, x, z, r] of m.list) {
+      for (const [id, x, z, r, s] of m.list) {
         const p = players.get(id);
-        if (p && id !== myId) { p.target.set(x, 0, z); p.r = r; }
+        if (p && id !== myId) { p.target.set(x, 0, z); p.r = r; p.sitting = s === 1; p.fishing = s === 2; }
       }
     },
     chat: m => {
@@ -120,6 +124,8 @@ export function createNet(scene, camera) {
   });
 
   return {
+    send,
+    sitting: () => [...players].filter(([id, p]) => id !== myId && p.sitting).map(([, p]) => p.target),
     me: () => players.get(myId),
     update(dt) {
       // Telepon hanya muncul bila kedua pihak berjauhan
@@ -134,15 +140,16 @@ export function createNet(scene, camera) {
           pos.lerp(p.target, Math.min(1, dt * 12));
           p.body.rotation.y = p.r;
         }
-        const walking = pos.distanceTo(p.last) > .01;
+        const walking = !p.sitting && pos.distanceTo(p.last) > .01;
         p.last.copy(pos);
         p.step += dt * 10;
         const swing = walking ? Math.sin(p.step) * .6 : 0;
-        p.legs[0].rotation.x = swing;
-        p.legs[1].rotation.x = -swing;
+        p.legs[0].rotation.x = p.sitting ? -1.5 : swing;
+        p.legs[1].rotation.x = p.sitting ? -1.5 : -swing;
         const onPhone = phoning.has(p);
         p.phone.visible = onPhone;
-        p.arms[0].rotation.x = onPhone ? -2.5 : -swing;
+        p.rod.visible = !!p.fishing;
+        p.arms[0].rotation.x = onPhone ? -2.5 : p.fishing ? -1.2 : -swing;
         p.arms[1].rotation.x = swing;
         p.tag.classList.toggle('phone', onPhone);
         head.set(pos.x, 2.9, pos.z).project(camera);
@@ -154,7 +161,7 @@ export function createNet(scene, camera) {
       since += dt;
       if (me && since > .1) {
         since = 0;
-        const msg = { t: 'move', x: +me.body.position.x.toFixed(2), z: +me.body.position.z.toFixed(2), r: +me.body.rotation.y.toFixed(2) };
+        const msg = { t: 'move', x: +me.body.position.x.toFixed(2), z: +me.body.position.z.toFixed(2), r: +me.body.rotation.y.toFixed(2), s: me.sitting ? 1 : me.fishing ? 2 : 0 };
         const key = JSON.stringify(msg);
         if (key !== sent) { sent = key; send(msg); }
       }

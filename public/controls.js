@@ -4,7 +4,7 @@ export function createControls(canvas) {
   const joy = { x: 0, y: 0 };
   let yaw = 0, drag = null;
 
-  addEventListener('keydown', e => { if (!e.target.closest?.('input,button')) keys.add(e.code); });
+  addEventListener('keydown', e => { if (!e.target.closest?.('input,button,select')) keys.add(e.code); });
   addEventListener('keyup', e => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
 
