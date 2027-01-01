@@ -6,6 +6,7 @@ const $ = id => document.getElementById(id);
 export function createNet(scene, camera) {
   const players = new Map();
   const head = new THREE.Vector3();
+  const calls = new Map();
   let myId = null, ws, since = 0, sent = '';
   const send = msg => ws?.readyState === 1 && ws.send(JSON.stringify(msg));
 
@@ -16,7 +17,8 @@ export function createNet(scene, camera) {
     p.last = p.target.clone();
     p.tag = Object.assign(document.createElement('div'), { className: 'tag' });
     p.bubble = Object.assign(document.createElement('p'), { hidden: true });
-    p.tag.append(p.bubble, data.name);
+    p.status = document.createElement('div');
+    p.tag.append(p.bubble, data.name, p.status);
     document.body.append(p.tag);
     scene.add(p.body);
     players.set(data.id, p);
@@ -31,6 +33,8 @@ export function createNet(scene, camera) {
   }
   function reset(text) {
     [...players.keys()].forEach(remove);
+    calls.clear();
+    $('quota').hidden = true;
     myId = null;
     $('login').hidden = false;
     $('chat').hidden = $('avatar').hidden = true;
@@ -67,11 +71,20 @@ export function createNet(scene, camera) {
       $('log').scrollTop = $('log').scrollHeight;
       const p = players.get(m.id);
       if (!p) return;
-      p.bubble.textContent = m.text;
+      p.bubble.textContent = m.text.length > 120 ? m.text.slice(0, 120) + '…' : m.text;
       p.bubble.hidden = false;
       clearTimeout(p.timer);
       p.timer = setTimeout(() => p.bubble.hidden = true, 5000);
     },
+    quota: m => {
+      const left = Math.max(0, m.daily - m.used);
+      $('quota').hidden = false;
+      $('meter').max = m.daily;
+      $('meter').value = left;
+      $('left').textContent = `Kuota bersama: ${left.toLocaleString('id')} token`;
+    },
+    status: m => { const p = players.get(m.id); if (p) p.status.textContent = m.text; },
+    call: m => m.on ? calls.set(`${m.a}|${m.b}`, [m.a, m.b]) : calls.delete(`${m.a}|${m.b}`),
     avatar: m => {
       const p = players.get(m.id);
       if (!p) return;
@@ -109,6 +122,12 @@ export function createNet(scene, camera) {
   return {
     me: () => players.get(myId),
     update(dt) {
+      // Telepon hanya muncul bila kedua pihak berjauhan
+      const phoning = new Set();
+      for (const pair of calls.values()) {
+        const [a, b] = pair.map(id => players.get(id));
+        if (a && b && a.body.position.distanceTo(b.body.position) > 6) phoning.add(a).add(b);
+      }
       for (const [id, p] of players) {
         const pos = p.body.position;
         if (id !== myId) {
@@ -121,6 +140,11 @@ export function createNet(scene, camera) {
         const swing = walking ? Math.sin(p.step) * .6 : 0;
         p.legs[0].rotation.x = swing;
         p.legs[1].rotation.x = -swing;
+        const onPhone = phoning.has(p);
+        p.phone.visible = onPhone;
+        p.arms[0].rotation.x = onPhone ? -2.5 : -swing;
+        p.arms[1].rotation.x = swing;
+        p.tag.classList.toggle('phone', onPhone);
         head.set(pos.x, 2.9, pos.z).project(camera);
         p.tag.hidden = head.z > 1;
         p.tag.style.left = `${(head.x + 1) / 2 * innerWidth}px`;

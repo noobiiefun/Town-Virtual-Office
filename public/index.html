@@ -27,6 +27,10 @@
   .tag p { margin: 0 0 3px; max-width: 220px; padding: 5px 9px; background: #fff; color: #222; text-shadow: none; border-radius: 10px; overflow-wrap: anywhere; }
   [hidden] { display: none !important; }
   @media (max-width: 640px) { #avatar { top: 96px; } }
+  #quota { z-index: 2; left: 50%; top: 88px; transform: translateX(-50%); padding: 4px 10px; font-size: .75rem; text-align: center; white-space: nowrap; }
+  #quota meter { display: block; width: 220px; height: 12px; margin: auto; }
+  #log div { white-space: pre-wrap; user-select: text; margin-bottom: 3px; }
+  .tag.phone::before { content: '📞'; font-size: 1.2rem; }
 </style>
 <script>
   // Tampilkan penyebab jika aplikasi gagal dimuat
@@ -50,7 +54,8 @@
   <button value="daftar">Daftar akun baru</button>
   <p id="error" role="alert"></p>
 </form>
-<div id="chat" class="panel" hidden><div id="log" aria-live="polite"></div><form id="say"><input id="text" maxlength="200" placeholder="Tulis pesan, lalu Enter" autocomplete="off"></form></div>
+<div id="quota" class="panel" hidden><span id="left"></span><meter id="meter" min="0"></meter></div>
+<div id="chat" class="panel" hidden><div id="log" aria-live="polite"></div><form id="say"><input id="text" maxlength="500" placeholder="Chat, atau @Asisten perintah" autocomplete="off"></form></div>
 <details id="avatar" class="panel" hidden><summary>Ubah avatar</summary>
   <label>Baju <input type="color" name="shirt"></label>
   <label>Celana <input type="color" name="pants"></label>

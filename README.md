@@ -1,6 +1,6 @@
 # Town Virtual Office
 
-Kantor virtual 3D di browser. Versi 0.2.1 (tahap 1).
+Kantor virtual 3D di browser. Versi 0.3.0 (tahap 1).
 
 ## Menjalankan
 Butuh Node.js 18 atau lebih baru.
@@ -11,6 +11,22 @@ Library three.js 0.170.0 (lisensi MIT) sudah ada di `public/vendor`.
 
 Buka http://localhost:3000. Perangkat lain di jaringan yang sama memakai alamat IP yang tampil di terminal
 (izinkan port 3000 di firewall).
+
+## AI agent
+Di chat: `@Asisten buatkan ...`. Menyebut agent kedua (`@Asisten tanyakan @Peneliti ...`) membuat mereka berdiskusi.
+Agent bawaan masih **tiruan**. Agent diatur di `data/agents.json` (restart setelah diubah), kuota harian di `data/limit.json`.
+
+### Menyambungkan Hermes
+1. Di `~/.hermes/.env`: `API_SERVER_ENABLED=true` dan `API_SERVER_KEY=kunci-rahasia`, lalu jalankan `hermes gateway`.
+2. Ubah agent di `data/agents.json`:
+
+       "type": "openai",
+       "url": "http://127.0.0.1:8642/v1/chat/completions",
+       "key": "kunci-rahasia",
+       "model": "hermes-agent"
+
+Hermes bisa menjalankan perintah di komputer. Batasi pemakai dengan `"allow": ["nama-huruf-kecil"]`.
+Setiap perintah berdiri sendiri (agent belum mengingat percakapan). OpenBot (AG-UI) belum didukung.
 
 ## Akun
 Kode kantor tampil di terminal. Akun tersimpan di folder `data/` (jangan dihapus, dan tidak ikut ke GitHub).
@@ -37,7 +53,7 @@ Buat repository kosong bernama `town-virtual-office`, lalu:
 ## Rencana
 1. [x] Dunia, gedung, sofa, karakter
 2. [x] Login, multiplayer, popup chat, ubah avatar
-3. [ ] NPC agent, animasi telepon, antrean, bar limit
+3. [x] NPC agent, animasi telepon, antrean, bar limit
 4. [ ] Lounge, nonton bersama, siang/malam
 5. [ ] Mancing, akuarium, leaderboard
 6. [ ] Tani dan masak

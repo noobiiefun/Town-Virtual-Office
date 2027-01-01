@@ -8,6 +8,8 @@ import { createRequire } from 'node:module';
 import { scrypt, randomBytes, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 
+import { createAgents } from './agents.js';
+
 const { WebSocketServer } = createRequire(import.meta.url)('./vendor/ws');
 const root = fileURLToPath(new URL('.', import.meta.url));
 const PORT = process.env.PORT || 3000;
@@ -51,6 +53,7 @@ const wss = new WebSocketServer({ server, maxPayload: 2048 });
 const online = new Map(); // ws -> pemain
 const send = (ws, msg) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
 const broadcast = msg => { for (const ws of online.keys()) send(ws, msg); };
+const agents = createAgents({ load, save, broadcast });
 const fails = new Map(); // IP -> jumlah gagal
 setInterval(() => fails.clear(), 10 * 60 * 1000);
 let nextId = 1;
@@ -60,6 +63,7 @@ async function login(ws, m, ip) {
   const pass = String(m.pass || '');
   const fail = text => { fails.set(ip, (fails.get(ip) || 0) + 1); send(ws, { t: 'error', text }); };
   if ((fails.get(ip) || 0) >= 10) return send(ws, { t: 'error', text: 'Terlalu banyak percobaan. Tunggu 10 menit.' });
+  if (agents.entities().some(a => a.name.toLowerCase() === name.toLowerCase())) return fail('Nama dipakai agent.');
   if (!/^[\p{L}\p{N} _-]{2,16}$/u.test(name)) return fail('Nama harus 2–16 huruf atau angka.');
   if (pass.length < 6 || pass.length > 64) return fail('Kata sandi minimal 6 karakter.');
   const key = name.toLowerCase();
@@ -79,7 +83,8 @@ async function login(ws, m, ip) {
   if (ws.readyState !== 1) return;
   const me = { id: nextId++, key, name: user.name, avatar: user.avatar, x: (Math.random() - .5) * 4, z: 14, r: Math.PI };
   online.set(ws, me);
-  send(ws, { t: 'welcome', id: me.id, players: [...online.values()] });
+  send(ws, { t: 'welcome', id: me.id, players: [...online.values(), ...agents.entities()] });
+  send(ws, agents.quota());
   broadcast({ t: 'join', player: me });
 }
 
@@ -99,8 +104,16 @@ wss.on('connection', (ws, req) => {
         me.z = Math.max(-79, Math.min(79, m.z));
         me.r = m.r;
       } else if (m.t === 'chat' && Date.now() - lastChat > 500) {
-        const text = String(m.text || '').trim().slice(0, 200);
-        if (text) { lastChat = Date.now(); broadcast({ t: 'chat', id: me.id, name: me.name, text }); }
+        const text = String(m.text || '').trim().slice(0, 500);
+        if (text) { lastChat = Date.now(); broadcast({ t: 'chat', id: me.id, name: me.name, text });
+          if (!agents.command(me, text)) {
+            const low = text.toLowerCase() + ' ';
+            for (const p of online.values()) if (p !== me && low.includes('@' + p.key + ' ')) {
+              broadcast({ t: 'call', a: me.id, b: p.id, on: true });
+              setTimeout(() => broadcast({ t: 'call', a: me.id, b: p.id, on: false }), 6000);
+            }
+          }
+        }
       } else if (m.t === 'avatar') {
         me.avatar = users[me.key].avatar = cleanAvatar(m.avatar);
         save('users.json', users);
@@ -120,7 +133,7 @@ for (const f of ['index.html', 'main.js', 'net.js', 'player.js', 'world.js', 'co
   await readFile(join(root, 'public', f)).catch(() => console.error(`FILE HILANG: public/${f} (ekstrak ulang zip)`));
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log('Versi 0.2.1');
+  console.log('Versi 0.3.0');
   console.log(`Town Virtual Office: http://localhost:${PORT}`);
   for (const n of Object.values(networkInterfaces()).flat())
     if (n.family === 'IPv4' && !n.internal) console.log(`Di jaringan kantor: http://${n.address}:${PORT}`);
